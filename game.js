@@ -7,8 +7,27 @@ const BALL_SPEED = 420; // px/s
 const LAUNCH_MIN_ANGLE = 15; // grados respecto a la vertical
 const LAUNCH_MAX_ANGLE = 45;
 const MAX_BOUNCE_ANGLE = 60; // en el extremo de la paleta
+const BLOCK_COLORS = ['gray', 'red', 'yellow', 'cyan', 'magenta', 'hotpink', 'green']; // una fila por color
+const BLOCK_COLUMNS = 11;
+const BLOCK_WIDTH = 64;
+const BLOCK_HEIGHT = 32;
+const GRID_X = 48;
+const GRID_Y = 80;
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
+
+function createBlocks() {
+  return BLOCK_COLORS.flatMap((color, row) =>
+    Array.from({ length: BLOCK_COLUMNS }, (_, column) => ({
+      x: GRID_X + column * BLOCK_WIDTH,
+      y: GRID_Y + row * BLOCK_HEIGHT,
+      w: BLOCK_WIDTH,
+      h: BLOCK_HEIGHT,
+      color,
+      alive: true,
+    }))
+  );
+}
 
 const state = {
   status: 'ready', // 'ready' | 'playing' | 'paused' | 'won' | 'lost'
@@ -17,7 +36,7 @@ const state = {
   lives: 3,
   paddle: { x: 319, y: 560, w: 162, h: 14 },
   ball: { x: 392, y: 544, w: 16, h: 16, vx: 0, vy: 0 },
-  blocks: [], // { x, y, w: 64, h: 32, color, alive }
+  blocks: createBlocks(), // { x, y, w: 64, h: 32, color, alive }
   explosions: [], // { x, y, w, h, color, elapsed }
 };
 
@@ -137,7 +156,12 @@ window.addEventListener('mousemove', (event) => {
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const { paddle, ball } = state;
+  const { paddle, ball, blocks } = state;
+  for (const block of blocks) {
+    if (block.alive) {
+      drawSprite(ctx, `block_${block.color}`, block.x, block.y, block.w, block.h);
+    }
+  }
   drawSprite(ctx, 'paddle', paddle.x, paddle.y, paddle.w, paddle.h);
   drawSprite(ctx, 'ball', ball.x, ball.y, ball.w, ball.h);
 }
