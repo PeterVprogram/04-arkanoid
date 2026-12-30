@@ -14,6 +14,7 @@ const BLOCK_HEIGHT = 32;
 const GRID_X = 48;
 const GRID_Y = 80;
 const BLOCK_POINTS = 10;
+const LIFE_GAP = 8; // separación entre las esferas de vidas
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const PAUSE_KEYS = ['Escape', 'KeyP'];
@@ -251,8 +252,16 @@ function drawHud() {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillText(`Puntuación: ${state.score}`, 16, 24);
-  ctx.textAlign = 'right';
-  ctx.fillText(`Vidas: ${state.lives}`, canvas.width - 16, 24);
+  drawLives();
+}
+
+// Una esfera por vida, alineadas a la derecha.
+function drawLives() {
+  const { w, h } = state.ball;
+  for (let i = 0; i < state.lives; i++) {
+    const x = canvas.width - 16 - w - i * (w + LIFE_GAP);
+    drawSprite(ctx, 'ball', x, 24 - h / 2, w, h);
+  }
 }
 
 function drawEndScreen(title) {
