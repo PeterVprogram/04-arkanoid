@@ -1,0 +1,33 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #0b0b16;
+  color: #c8c8d8;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  text-align: center;
+}
+
+canvas {
+  display: block;
+  width: 800px;
+  height: 600px;
+  background: #000;
+  border: 2px solid #3a3a5c;
+  box-sizing: content-box;
+}
+
+.credit {
+  margin-top: 8px;
+  font-size: 14px;
+}
