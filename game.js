@@ -16,6 +16,7 @@ const GRID_Y = 80;
 const BLOCK_POINTS = 10;
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
+const PAUSE_KEYS = ['Escape', 'KeyP'];
 
 function createBlocks() {
   return BLOCK_COLORS.flatMap((color, row) =>
@@ -178,6 +179,17 @@ function handleAction() {
   }
 }
 
+// Solo se pausa desde 'ready' o 'playing'; en las pantallas finales no hace nada.
+function togglePause() {
+  if (state.status === 'paused') {
+    state.status = state.previousStatus;
+    state.previousStatus = null;
+  } else if (isActive()) {
+    state.previousStatus = state.status;
+    state.status = 'paused';
+  }
+}
+
 function update(dt) {
   if (!isActive()) return;
   movePaddle(dt);
@@ -201,6 +213,8 @@ window.addEventListener('keydown', (event) => {
   } else if (event.code === 'Space') {
     event.preventDefault();
     if (!event.repeat) handleAction();
+  } else if (PAUSE_KEYS.includes(event.code) && !event.ctrlKey && !event.metaKey) {
+    if (!event.repeat) togglePause();
   }
 });
 
