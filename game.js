@@ -3,6 +3,10 @@ const ctx = canvas.getContext('2d');
 
 const MAX_DELTA = 1 / 30;
 const PADDLE_SPEED = 600; // px/s con teclado
+const BALL_SPEED = 420; // px/s
+const LAUNCH_MIN_ANGLE = 15; // grados respecto a la vertical
+const LAUNCH_MAX_ANGLE = 45;
+const MAX_BOUNCE_ANGLE = 60; // en el extremo de la paleta
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 
@@ -37,17 +41,84 @@ function movePaddle(dt) {
   }
 }
 
+function stickBallToPaddle() {
+  const { ball, paddle } = state;
+  ball.x = paddle.x + (paddle.w - ball.w) / 2;
+  ball.y = paddle.y - ball.h;
+}
+
+// El ángulo se mide desde la vertical; positivo hacia la derecha.
+function setBallAngle(degrees) {
+  const radians = (degrees * Math.PI) / 180;
+  state.ball.vx = BALL_SPEED * Math.sin(radians);
+  state.ball.vy = -BALL_SPEED * Math.cos(radians);
+}
+
+function launchBall() {
+  if (state.status !== 'ready') return;
+  const spread = LAUNCH_MAX_ANGLE - LAUNCH_MIN_ANGLE;
+  const angle = LAUNCH_MIN_ANGLE + Math.random() * spread;
+  const side = Math.random() < 0.5 ? -1 : 1;
+  setBallAngle(side * angle);
+  state.status = 'playing';
+}
+
+function overlaps(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function bounceOnPaddle() {
+  const { ball, paddle } = state;
+  // Solo si baja, para que no quede atrapada dentro de la paleta.
+  if (ball.vy <= 0 || !overlaps(ball, paddle)) return;
+
+  // -1 en el extremo izquierdo, 0 en el centro, 1 en el derecho.
+  const offset = (ball.x + ball.w / 2 - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+  setBallAngle(Math.max(-1, Math.min(offset, 1)) * MAX_BOUNCE_ANGLE);
+  ball.y = paddle.y - ball.h;
+}
+
+function moveBall(dt) {
+  const { ball } = state;
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+
+  if (ball.x < 0) {
+    ball.x = 0;
+    ball.vx = Math.abs(ball.vx);
+  } else if (ball.x + ball.w > canvas.width) {
+    ball.x = canvas.width - ball.w;
+    ball.vx = -Math.abs(ball.vx);
+  }
+
+  if (ball.y < 0) {
+    ball.y = 0;
+    ball.vy = Math.abs(ball.vy);
+  }
+}
+
 function update(dt) {
   if (!isActive()) return;
   movePaddle(dt);
+  if (state.status === 'ready') {
+    stickBallToPaddle();
+  } else {
+    moveBall(dt);
+    bounceOnPaddle();
+  }
 }
 
 window.addEventListener('keydown', (event) => {
   if (LEFT_KEYS.includes(event.code) || RIGHT_KEYS.includes(event.code)) {
     event.preventDefault();
     pressedKeys.add(event.code);
+  } else if (event.code === 'Space') {
+    event.preventDefault();
+    if (!event.repeat) launchBall();
   }
 });
+
+canvas.addEventListener('click', launchBall);
 
 window.addEventListener('keyup', (event) => {
   pressedKeys.delete(event.code);
@@ -66,8 +137,9 @@ window.addEventListener('mousemove', (event) => {
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const { paddle } = state;
+  const { paddle, ball } = state;
   drawSprite(ctx, 'paddle', paddle.x, paddle.y, paddle.w, paddle.h);
+  drawSprite(ctx, 'ball', ball.x, ball.y, ball.w, ball.h);
 }
 
 function loop(time) {
