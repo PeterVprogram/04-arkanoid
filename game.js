@@ -115,6 +115,8 @@ function collideWithBlock(axis, previous) {
     overlapArea(ball, other) > overlapArea(ball, best) ? other : best
   );
   block.alive = false;
+  const { x, y, w, h, color } = block;
+  state.explosions.push({ x, y, w, h, color, elapsed: 0 });
   state.score += BLOCK_POINTS;
 
   const velocity = axis === 'x' ? 'vx' : 'vy';
@@ -190,7 +192,16 @@ function togglePause() {
   }
 }
 
+function updateExplosions(dt) {
+  for (const explosion of state.explosions) {
+    explosion.elapsed += dt * 1000;
+  }
+  state.explosions = state.explosions.filter((explosion) => explosion.elapsed < EXPLOSION_DURATION);
+}
+
 function update(dt) {
+  // Fuera del if de abajo para que la última animación termine tras ganar.
+  if (state.status !== 'paused') updateExplosions(dt);
   if (!isActive()) return;
   movePaddle(dt);
   if (state.status === 'ready') {
@@ -270,6 +281,11 @@ function draw() {
     if (block.alive) {
       drawSprite(ctx, `block_${block.color}`, block.x, block.y, block.w, block.h);
     }
+  }
+  for (const { x, y, w, h, color, elapsed } of state.explosions) {
+    const frames = EXPLOSION_FRAMES[color];
+    const frame = frames[Math.floor((elapsed / EXPLOSION_DURATION) * frames.length)];
+    drawFrame(ctx, frame, x, y, w, h);
   }
   drawSprite(ctx, 'paddle', paddle.x, paddle.y, paddle.w, paddle.h);
   drawSprite(ctx, 'ball', ball.x, ball.y, ball.w, ball.h);
