@@ -13,6 +13,7 @@ const BLOCK_WIDTH = 64;
 const BLOCK_HEIGHT = 32;
 const GRID_X = 48;
 const GRID_Y = 80;
+const BLOCK_POINTS = 10;
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 
@@ -97,10 +98,37 @@ function bounceOnPaddle() {
   ball.y = paddle.y - ball.h;
 }
 
+function overlapArea(a, b) {
+  const width = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return width * height;
+}
+
+// Rompe el bloque que más pisa la pelota y la devuelve a su posición anterior.
+function collideWithBlock(axis, previous) {
+  const { ball, blocks } = state;
+  const hits = blocks.filter((block) => block.alive && overlaps(ball, block));
+  if (hits.length === 0) return false;
+
+  const block = hits.reduce((best, other) =>
+    overlapArea(ball, other) > overlapArea(ball, best) ? other : best
+  );
+  block.alive = false;
+  state.score += BLOCK_POINTS;
+
+  const velocity = axis === 'x' ? 'vx' : 'vy';
+  ball[velocity] = -ball[velocity];
+  ball[axis] = previous;
+  return true;
+}
+
+// Se avanza un eje cada vez para saber por qué lado se ha golpeado el bloque.
 function moveBall(dt) {
   const { ball } = state;
+  const previousX = ball.x;
+  const previousY = ball.y;
+
   ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
 
   if (ball.x < 0) {
     ball.x = 0;
@@ -110,9 +138,43 @@ function moveBall(dt) {
     ball.vx = -Math.abs(ball.vx);
   }
 
+  // Como máximo un bloque por frame.
+  if (collideWithBlock('x', previousX)) return;
+
+  ball.y += ball.vy * dt;
   if (ball.y < 0) {
     ball.y = 0;
     ball.vy = Math.abs(ball.vy);
+  }
+
+  collideWithBlock('y', previousY);
+}
+
+function loseLife() {
+  state.lives -= 1;
+  if (state.lives === 0) {
+    state.status = 'lost';
+    return;
+  }
+  state.status = 'ready';
+  stickBallToPaddle();
+}
+
+function restartGame() {
+  state.status = 'ready';
+  state.score = 0;
+  state.lives = 3;
+  state.blocks = createBlocks();
+  state.explosions = [];
+  stickBallToPaddle();
+}
+
+// Espacio o clic: lanza la pelota o, en una pantalla final, reinicia.
+function handleAction() {
+  if (state.status === 'won' || state.status === 'lost') {
+    restartGame();
+  } else {
+    launchBall();
   }
 }
 
@@ -124,6 +186,11 @@ function update(dt) {
   } else {
     moveBall(dt);
     bounceOnPaddle();
+    if (state.blocks.every((block) => !block.alive)) {
+      state.status = 'won';
+    } else if (state.ball.y > canvas.height) {
+      loseLife();
+    }
   }
 }
 
@@ -133,11 +200,11 @@ window.addEventListener('keydown', (event) => {
     pressedKeys.add(event.code);
   } else if (event.code === 'Space') {
     event.preventDefault();
-    if (!event.repeat) launchBall();
+    if (!event.repeat) handleAction();
   }
 });
 
-canvas.addEventListener('click', launchBall);
+canvas.addEventListener('click', handleAction);
 
 window.addEventListener('keyup', (event) => {
   pressedKeys.delete(event.code);
@@ -153,6 +220,34 @@ window.addEventListener('mousemove', (event) => {
   setPaddleX(mouseX - state.paddle.w / 2);
 });
 
+function drawHud() {
+  ctx.fillStyle = '#fff';
+  ctx.font = '20px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(`Puntuación: ${state.score}`, 16, 24);
+  ctx.textAlign = 'right';
+  ctx.fillText(`Vidas: ${state.lives}`, canvas.width - 16, 24);
+}
+
+function drawEndScreen(title) {
+  const centerX = canvas.width / 2;
+  const centerY = canvas.height / 2;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 56px system-ui, sans-serif';
+  ctx.fillText(title, centerX, centerY - 60);
+  ctx.font = '28px system-ui, sans-serif';
+  ctx.fillText(`Puntuación: ${state.score}`, centerX, centerY + 10);
+  ctx.font = '20px system-ui, sans-serif';
+  ctx.fillText('Pulsa Espacio o haz clic para jugar otra vez', centerX, centerY + 70);
+}
+
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -164,6 +259,9 @@ function draw() {
   }
   drawSprite(ctx, 'paddle', paddle.x, paddle.y, paddle.w, paddle.h);
   drawSprite(ctx, 'ball', ball.x, ball.y, ball.w, ball.h);
+  drawHud();
+  if (state.status === 'won') drawEndScreen('¡Has ganado!');
+  if (state.status === 'lost') drawEndScreen('Has perdido');
 }
 
 function loop(time) {
